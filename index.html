@@ -1,0 +1,51 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>EBC Dirección</title>
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0b2b2c"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 system-ui,sans-serif;background:#0f3a39;color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 90px)}
+h1{font:700 22px Georgia,serif;margin:0;flex:1}.row{display:flex;gap:8px;align-items:center}
+input,button{font:inherit;border:0;border-radius:12px;padding:10px 12px;background:#fff;color:#173b36}
+.c{background:#fff;color:#173b36;border-radius:18px;padding:14px;margin:10px 0;min-width:0}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g .c{margin:0}
+.n{font-size:21px;font-weight:800;color:#24675c;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.hero{margin-top:12px;background:#ffd23f;color:#3b2a00}.hero .n{font-size:34px;color:#3b2a00}
+.bars{display:flex;align-items:flex-end;gap:8px;height:120px}.bars div{flex:1;text-align:center;font-size:11px}.bars i{display:block;background:#7cc4b8;border-radius:6px 6px 0 0;min-height:3px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0b2b2c;padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:6px}nav button{flex:1;background:transparent;color:#fff;font-weight:700}nav .on{background:#ffd23f;color:#3b2a00}
+[hidden]{display:none!important}#login input,#login button{width:100%;margin-top:10px}
+.av{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#7cc4b8;color:#fff;display:grid;place-items:center;font-size:22px;flex:none}details{margin-top:10px}summary{font-weight:700;color:#24675c}ol{padding-left:22px}li{margin:6px 0}nav button{font-size:13px;padding:10px 2px}
+</style></head><body>
+<form id="login" hidden><h1>EBC Dirección</h1><input id="em" type="email" placeholder="Correo" required><input id="pw" type="password" placeholder="Contraseña" required><button>Entrar</button></form>
+<main id="app" hidden><div class="row"><h1>EBC Dirección</h1><button onclick="cargar()" aria-label="Actualizar">🔄</button><button onclick="salir()">Salir</button></div><p id="st"></p><input id="mes" type="month" aria-label="Mes"><div id="m"></div></main>
+<p id="er" role="alert"></p><nav id="nav" hidden></nav>
+<script>
+const URLN='https://bkdwakkchfvmonhzrcrl.supabase.co',PUB='sb_publishable_Q6mQZ1WqYNHzpowYNAoTKQ_GWxsIueK';
+const $=s=>document.querySelector(s),iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),hoy=()=>iso(new Date());
+const e=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),gs=n=>Math.round(n).toLocaleString('es-PY')+' Gs';
+let ses=null,S=null,tab='Ingresos',fecha=hoy();
+try{ses=JSON.parse(localStorage.getItem('ebc-m'))}catch(x){}
+$('#mes').value=hoy().slice(0,7);$('#mes').onchange=()=>draw();
+async function auth(tipo,body){const r=await fetch(URLN+'/auth/v1/token?grant_type='+tipo,{method:'POST',headers:{apikey:PUB,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw r.status;const j=await r.json();ses={t:j.access_token,r:j.refresh_token,exp:Date.now()+(j.expires_in-60)*1000};localStorage.setItem('ebc-m',JSON.stringify(ses))}
+function salir(){localStorage.removeItem('ebc-m');location.reload()}
+async function cargar(){if(!ses)return ver();try{if(Date.now()>ses.exp)await auth('refresh_token',{refresh_token:ses.r});
+const r=await fetch(URLN+'/rest/v1/ebc_estado?id=eq.1&select=data,actualizado',{headers:{apikey:PUB,Authorization:'Bearer '+ses.t}});if(!r.ok)throw r.status;const [f]=await r.json();if(!f)throw 'permiso';
+S=f.data;$('#st').textContent='Último cambio: '+new Date(f.actualizado).toLocaleString('es-PY');$('#er').textContent='';ver();draw()}
+catch(x){if(x==400||x==401){ses=null;localStorage.removeItem('ebc-m');ver()}$('#er').textContent=x=='permiso'?'Este usuario no está autorizado.':x==400||x==401?'Volvé a iniciar sesión.':'Sin conexión. Probá de nuevo.'}}
+function ver(){$('#login').hidden=!!ses;$('#app').hidden=$('#nav').hidden=!ses}
+$('#login').onsubmit=async ev=>{ev.preventDefault();try{await auth('password',{email:$('#em').value.trim(),password:$('#pw').value});$('#pw').value='';cargar()}catch(x){$('#er').textContent=x==400?'Correo o contraseña incorrectos.':'No se pudo conectar.'}};
+const paid=t=>t.pagos.reduce((a,b)=>a+b.m,0);
+function calc(mes){const ts=S.turnos.filter(t=>t.f.startsWith(mes));let cob=0,ebc=0,hon=0,abon=0;
+const eq=S.team.map(p=>{const c=ts.filter(t=>t.p==p.id).reduce((a,t)=>a+paid(t),0),mio=p.own?c:c*S.pct/100,suyo=p.own?0:c-mio,g=p.own?0:(S.liq[mes+p.id]||0);cob+=c;ebc+=mio;hon+=suyo;abon+=g;return {p,c,suyo,g,n:ts.filter(t=>t.p==p.id).length}});return {ts,cob,ebc,hon,abon,eq}}
+const dm=f=>f.slice(8)+'/'+f.slice(5,7);
+const caja=(t,v)=>`<div class="c">${t}<div class="n">${v}</div></div>`;
+function draw(){$('#nav').innerHTML=['Ingresos','Equipo','Agenda','Informe','Onofre'].map(t=>`<button class="${t==tab?'on':''}" onclick="tab='${t}';draw()">${t}</button>`).join('');if(!S){$('#m').innerHTML='<p>Todavía no hay datos cargados.</p>';return}
+const mes=$('#mes').value||hoy().slice(0,7),x=calc(mes);$('#mes').hidden=tab=='Agenda'||tab=='Equipo';let h='';
+if(tab=='Ingresos'){const dia=S.turnos.flatMap(t=>t.pagos).filter(p=>p.f==hoy()).reduce((a,p)=>a+p.m,0),deben=S.turnos.filter(t=>t.estado=='Vino'&&paid(t)<t.precio),
+seis=[5,4,3,2,1,0].map(i=>{const [y,m]=mes.split('-'),k=iso(new Date(y,m-1-i,15)).slice(0,7);return {k,v:calc(k).cob}}),max=Math.max(1,...seis.map(s=>s.v));
+h=`<div class="c hero">Ingreso de EBC del mes<div class="n">${gs(x.ebc)}</div></div><div class="g">${caja('Total cobrado',gs(x.cob))}${caja('Cobrado hoy',gs(dia))}${caja('Honorarios',gs(x.hon))}${caja('Honorarios pendientes',gs(x.hon-x.abon))}</div><div class="c">Cobrado en 6 meses<div class="bars">${seis.map(s=>`<div title="${gs(s.v)}">${s.v?(s.v/1e6).toLocaleString('es-PY',{maximumFractionDigits:1})+' M':'0'}<i style="height:${s.v/max*80}px"></i>${s.k.slice(5)}</div>`).join('')}</div></div><div class="c">Por cobrar<div class="n">${gs(deben.reduce((a,t)=>a+t.precio-paid(t),0))}</div>${deben.map(t=>`${e(t.c)}: ${gs(t.precio-paid(t))}`).join('<br>')}</div>`}
+if(tab=='Informe'){const n=k=>x.ts.filter(t=>t.estado==k).length;h=`<div class="g">${caja('Turnos',x.ts.length)}${caja('Vinieron',n('Vino'))}${caja('No vinieron',n('No vino'))}${caja('Cancelaron',n('Canceló'))}${caja('Agendados',n('Agendado'))}${caja('Personal activo',S.team.filter(p=>p.on).length)}</div>`+x.eq.filter(q=>q.p.on||q.c).map(q=>`<div class="c"><b>${q.p.own?'👑 ':''}${e(q.p.n)}</b> (${e(q.p.rol)})<br>${q.n} turnos, cobrado ${gs(q.c)}<br>${q.p.own?'Ingreso íntegro de EBC':`Honorarios ${gs(q.suyo)}<br>Abonado ${gs(q.g)}, pendiente ${gs(q.suyo-q.g)}`}</div>`).join('')}
+if(tab=='Agenda'){const l=S.turnos.filter(t=>t.f==fecha).sort((a,b)=>a.h-b.h);h=`<input type="date" value="${fecha}" onchange="fecha=this.value||hoy();draw()" aria-label="Día">`+(l.map(t=>`<div class="c"><b>${t.h}:00 ${e(t.c)}</b><br>${e((S.team.find(p=>p.id==t.p)||{n:'?'}).n)}, ${e(t.room)}<br>${t.estado}, pagó ${gs(paid(t))} de ${gs(t.precio)}</div>`).join('')||'<p>No hay turnos ese día.</p>')}
+if(tab=='Equipo')h=S.team.filter(q=>q.on).map(q=>{const l=S.turnos.filter(t=>t.p==q.id&&t.estado!='Canceló'),cl=[...new Set(l.map(t=>t.c))],prox=l.filter(t=>t.f>=hoy()&&['Agendado','Confirmado'].includes(t.estado)).sort((a,b)=>a.f.localeCompare(b.f)||a.h-b.h);
+return `<div class="c"><div class="row">${q.foto?`<img class="av" src="${e(q.foto)}" alt="">`:`<span class="av">${e(q.n[0])}</span>`}<div><b>${q.own?'👑 ':''}${e(q.n)}</b><br>${e(q.rol)}</div></div><details><summary>Clientes asignados (${cl.length})</summary>${cl.map(e).join('<br>')||'Ninguno todavía.'}</details><details><summary>Próximos turnos (${prox.length})</summary>${prox.map(t=>`${dm(t.f)} ${t.h}:00, ${e(t.c)}`).join('<br>')||'Sin turnos próximos.'}</details></div>`}).join('')||'<p>Todavía no hay personal cargado.</p>';
+if(tab=='Onofre'){const nom=id=>e((S.team.find(q=>q.id==id)||{n:'?'}).n),deben=S.turnos.filter(t=>t.estado=='Vino'&&paid(t)<t.precio),ver=S.turnos.filter(t=>['Agendado','Confirmado'].includes(t.estado)&&t.f<hoy()),mov=x.ts.flatMap(t=>t.pagos.map(g=>({...g,t}))).sort((a,b)=>b.f.localeCompare(a.f)),
+pt=[`Ingreso de EBC en el mes: ${gs(x.ebc)}, de ${gs(x.cob)} cobrados.`,`Turnos del mes: ${x.ts.length}. Asistieron ${x.ts.filter(t=>t.estado=='Vino').length}.`,`Turnos de hoy: ${S.turnos.filter(t=>t.f==hoy()&&t.estado!='Canceló').length}.`,`Honorarios pendientes: ${gs(x.hon-x.abon)}.`,`Clientes que deben: ${deben.length}, por ${gs(deben.reduce((a,t)=>a+t.precio-paid(t),0))}.`,`Turnos pasados sin verificar: ${ver.length}.`];
+h=`<div class="c"><b>🦜 Onofre informa</b><ol>${pt.map(v=>`<li>${v}</li>`).join('')}</ol></div><div class="c"><b>Movimientos del mes</b><ol>${mov.map(g=>`<li>${dm(g.f)}: ${e(g.t.c)} pagó ${gs(g.m)} (atiende ${nom(g.t.p)})</li>`).join('')||'<li>Sin cobros.</li>'}</ol></div>`}
+$('#m').innerHTML=h}
+ver();cargar();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ses)cargar()});
+</script></body></html>
